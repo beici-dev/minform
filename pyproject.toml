@@ -28,3 +28,6 @@ Repository = "https://github.com/beici-dev/minform"
 [tool.setuptools]
 packages = ["minform"]
 package-dir = {"" = "src"}
+
+[project.scripts]
+minform = "minform.cli:main"

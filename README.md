@@ -3,6 +3,7 @@
 Mineral formula recalculation from electron microprobe analyses.
 
 [![ci](https://github.com/beici-dev/minform/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/minform/actions/workflows/ci.yml)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/beici-dev/minform/blob/main/mineral-formula-in-thirty-seconds.ipynb)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25011912.svg)](https://doi.org/10.5281/zenodo.25011912)
 
 ## Why
@@ -66,6 +67,11 @@ error.
 
 On a stoichiometric, all-ferrous amphibole both bases return zero ferric iron and 15 cations, which
 is the check that the arithmetic is right before the conventions start to matter.
+
+## Try it without installing anything
+
+Open the notebook in Colab, paste one microprobe row, and read the formula. It needs no
+installation beyond one pip cell.
 
 ## What it does
 
