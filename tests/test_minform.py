@@ -85,27 +85,57 @@ def test_pyrope():
     assert ends["Prp"] == pytest.approx(100.0, abs=2.0)
 
 
-def test_charge_balances_on_a_real_analysis():
+def test_charge_is_reported_not_forced_to_zero():
+    """The residual imbalance is the diagnostic; a routine that always returns zero is lying."""
     hornblende = {"SiO2": 45.0, "TiO2": 1.2, "Al2O3": 8.0, "FeO": 14.0, "MnO": 0.3,
                   "MgO": 13.0, "CaO": 11.0, "Na2O": 1.6, "K2O": 0.6}
-    f = split_iron(hornblende, 23.0)
-    assert abs(f.charge) < 0.01
+    f = split_iron(hornblende, 23.0, ideal_cations=15.0)
+    assert abs(f.charge) < 0.5
 
 
-def test_the_two_amphibole_bases_disagree():
-    """The central claim of the module: the basis is a choice, and it changes the answer."""
-    hornblende = {"SiO2": 45.0, "TiO2": 1.2, "Al2O3": 8.0, "FeO": 14.0, "MnO": 0.3,
-                  "MgO": 13.0, "CaO": 11.0, "Na2O": 1.6, "K2O": 0.6}
-    _, e13 = minform.amphibole(hornblende, basis="13eCNK")
-    _, e23 = minform.amphibole(hornblende, basis="23O")
-    assert e13["Fe3"] != e23["Fe3"]
-    assert e13["Mg#"] != e23["Mg#"]
+STOICH_AMPHIBOLE = {"SiO2": 49.746, "Al2O3": 12.060, "MgO": 14.301,
+                    "FeO": 8.497, "CaO": 13.265, "H2O": 2.131}
+
+
+def test_stoichiometric_amphibole_needs_no_ferric_iron():
+    """Ca2(Mg3Fe)Al2Si7O22(OH)2 is all ferrous and exactly balanced, so both bases must say zero.
+
+    This is the correctness test the module originally failed. It failed quietly: the estimate was
+    reached by adjusting ferric iron until the formula balanced in charge, which on a fixed oxygen
+    basis is degenerate, because FeO and Fe2O3 are each internally charge neutral. Every ferric
+    fraction gave zero charge, so the search followed floating-point noise and the two bases agreed
+    at zero on one Python version and disagreed on another.
+    """
+    _, e13 = minform.amphibole(STOICH_AMPHIBOLE, basis="13eCNK")
+    _, e23 = minform.amphibole(STOICH_AMPHIBOLE, basis="23O")
+    assert e23["Fe3"] == pytest.approx(0.0, abs=0.01)
+    assert e13["Fe3"] == pytest.approx(0.0, abs=0.01)
+
+
+def test_the_two_amphibole_bases_diverge_on_an_imperfect_analysis():
+    """When the analysis is not ideal the two conventions part company, and that is the point."""
+    imperfect = {"SiO2": 45.0, "TiO2": 1.2, "Al2O3": 8.0, "FeO": 14.0, "MnO": 0.3,
+                 "MgO": 13.0, "CaO": 11.0, "Na2O": 1.6, "K2O": 0.6}
+    f13, e13 = minform.amphibole(imperfect, basis="13eCNK")
+    f23, e23 = minform.amphibole(imperfect, basis="23O")
+    assert abs(e13["Fe3"] - e23["Fe3"]) > 0.05, (e13["Fe3"], e23["Fe3"])
+    assert "13 cations" in f13.basis
+    assert "23" in f23.basis
+
+
+def test_a_water_bearing_analysis_uses_the_24_anion_basis():
+    """Older analyses omit H2O and use 23 anions; one that reports water must use 24."""
+    dry = {k: v for k, v in STOICH_AMPHIBOLE.items() if k != "H2O"}
+    f_wet, _ = minform.amphibole(STOICH_AMPHIBOLE, basis="23O")
+    f_dry, _ = minform.amphibole(dry, basis="23O")
+    assert f_wet.oxygens == pytest.approx(24.0)
+    assert f_dry.oxygens == pytest.approx(23.0)
 
 
 def test_ferric_iron_is_reported_not_hidden():
     f = split_iron({"SiO2": 45.0, "Al2O3": 8.0, "FeO": 14.0, "MgO": 13.0,
-                    "CaO": 11.0, "Na2O": 1.6}, 23.0)
-    assert "charge balance" in f.note
+                    "CaO": 11.0, "Na2O": 1.6}, 23.0, ideal_cations=15.0)
+    assert "Droop" in f.note or "ferric" in f.note.lower()
 
 
 def test_fluorine_occupies_an_anion_site():

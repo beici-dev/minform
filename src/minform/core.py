@@ -100,6 +100,11 @@ def oxygen_count(analysis: dict[str, float]) -> float:
     return sum(moles * OXYGENS[oxide] for oxide, moles in _moles(analysis).items())
 
 
+# Species that are not framework cations: halogens take anion sites and hydrogen belongs to the
+# hydroxyl group. Counting either toward the structural cation total breaks the stoichiometric
+# constraint that Droop's method depends on.
+NON_CATION = ("F", "Cl", "H")
+
 CATION_CHARGE = {
     "Si": 4, "Ti": 4, "Al": 3, "Cr": 3, "Fe3": 3, "Fe2": 2, "Mn": 2,
     "Mg": 2, "Ca": 2, "Na": 1, "K": 1, "Ba": 2, "Ni": 2, "Zn": 2, "H": 1,
@@ -150,7 +155,8 @@ def normalise_cations(analysis: dict[str, float], n_cations: float,
     basis on the same analysis gives different answers, which is why the basis is recorded.
     """
     cat = cations(analysis)
-    total = sum(v for k, v in cat.items() if k not in exclude)
+    skip = tuple(exclude) + NON_CATION
+    total = sum(v for k, v in cat.items() if k not in skip)
     if total <= 0:
         raise ValueError("no cations to normalise onto")
     scale = n_cations / total
@@ -208,21 +214,41 @@ def split_iron_cations(analysis: dict[str, float], n_cations: float,
     return best
 
 
-def split_iron(analysis: dict[str, float], n_oxygens: float) -> Formula:
-    """Estimate ferric iron by requiring the formula to balance in charge.
+def _cations_from(analysis: dict[str, float], x: float, n_fe: float) -> dict[str, float]:
+    """Rebuild an analysis with a fraction x of its iron as ferric."""
+    trial = dict(analysis)
+    trial.pop("FeO", None)
+    trial.pop("Fe2O3", None)
+    if (1.0 - x) > 0:
+        trial["FeO"] = (1.0 - x) * n_fe * OXIDE["FeO"][0]
+    if x > 0:
+        trial["Fe2O3"] = (x * n_fe / 2.0) * OXIDE["Fe2O3"][0]
+    return trial
 
-    The probe measures total iron. If the analysis already separates FeO and Fe2O3 the split is
-    taken as given. Otherwise a fraction x of the iron is assigned to Fe3 and x is found by
-    bisection so that the recalculated formula has zero total charge.
 
-    Converting between the two oxide conventions is where this goes wrong most often:
+def split_iron(analysis: dict[str, float], n_oxygens: float,
+               ideal_cations: float) -> Formula:
+    """Estimate ferric iron by Droop's method: the cation total must hit the stoichiometric value.
 
-        n(Fe)      = FeO_total / 71.844          moles of iron per 100 g
-        FeO_wt     = (1 - x) * n(Fe) * 71.844
-        Fe2O3_wt   = (x * n(Fe) / 2) * 159.688   two ferric iron per Fe2O3
+    The obvious approach, and the one this module originally took, is to adjust ferric iron until
+    the formula balances in charge. It cannot work. On a fixed oxygen basis, rebuilding the oxides
+    from the same total iron gives a composition that is charge neutral for every ferric fraction,
+    because FeO and Fe2O3 are each internally balanced. The charge is zero everywhere, so the search
+    has nothing to follow and the answer is decided by floating-point noise. A test that compared two
+    such estimates passed on one Python version and failed on another for exactly that reason.
 
-    More ferric iron means a more positive charge on a fixed oxygen basis, so the bisection is
-    monotone and converges.
+    Droop (1987) uses a constraint that is not degenerate. Ferrous iron supplies one cation per
+    oxygen, ferric iron supplies two cations per three oxygens, so the cation total on a fixed
+    oxygen basis falls monotonically as the ferric fraction rises. Setting that total to the ideal
+    stoichiometric value gives a unique answer.
+
+    Args:
+        analysis: oxide weight percent, with total iron as FeO or as a given FeO/Fe2O3 split
+        n_oxygens: the oxygen basis of the mineral
+        ideal_cations: cations the formula should contain on that basis, excluding halogens
+
+    Returns:
+        Formula whose total charge is the residual imbalance, not an assumed zero.
     """
     fe2 = analysis.get("FeO", 0.0) or 0.0
     fe3 = analysis.get("Fe2O3", 0.0) or 0.0
@@ -230,32 +256,78 @@ def split_iron(analysis: dict[str, float], n_oxygens: float) -> Formula:
         return normalise_oxygens(analysis, n_oxygens,
                                  label=f"{n_oxygens:g} oxygens, iron as reported")
 
-    total_feo = fe2
-    if total_feo <= 0:
+    n_fe = fe2 / OXIDE["FeO"][0]
+    if n_fe <= 0:
         return normalise_oxygens(analysis, n_oxygens)
 
-    n_fe = total_feo / OXIDE["FeO"][0]
+    def count(x: float) -> tuple[float, Formula]:
+        f = normalise_oxygens(_cations_from(analysis, x, n_fe), n_oxygens)
+        total = sum(v for k, v in f.apfu.items() if k not in NON_CATION)
+        return total, f
 
-    def build(x: float) -> Formula:
-        trial = dict(analysis)
-        trial.pop("FeO", None)
-        trial.pop("Fe2O3", None)
-        if (1.0 - x) > 0:
-            trial["FeO"] = (1.0 - x) * n_fe * OXIDE["FeO"][0]
-        if x > 0:
-            trial["Fe2O3"] = (x * n_fe / 2.0) * OXIDE["Fe2O3"][0]
-        return normalise_oxygens(trial, n_oxygens)
+    low_total, _ = count(1.0)      # all ferric: fewest cations
+    high_total, _ = count(0.0)     # all ferrous: most cations
+
+    if ideal_cations >= high_total:
+        f = count(0.0)[1]
+        f.note = (f"cation total {high_total:.3f} already at or below the ideal "
+                  f"{ideal_cations:g}; no ferric iron required")
+        return f
+    if ideal_cations <= low_total:
+        f = count(1.0)[1]
+        f.note = (f"cation total {low_total:.3f} still above the ideal {ideal_cations:g} with all "
+                  f"iron ferric; the analysis has a stoichiometric problem")
+        return f
 
     lo, hi = 0.0, 1.0
-    best = build(0.0)
+    best = count(0.0)[1]
     for _ in range(80):
         mid = (lo + hi) / 2.0
-        f = build(mid)
-        if abs(f.charge) < abs(best.charge):
+        total, f = count(mid)
+        if abs(total - ideal_cations) < abs(
+                sum(v for k, v in best.apfu.items() if k not in NON_CATION) - ideal_cations):
             best = f
-        if f.charge > 0:
-            hi = mid
-        else:
+        if total > ideal_cations:
             lo = mid
-    best.note = "ferric iron estimated by charge balance"
+        else:
+            hi = mid
+    best.note = (f"ferric iron from Droop cation balance, target {ideal_cations:g} cations "
+                 f"on {n_oxygens:g} oxygens")
+    return best
+
+
+def ferric_from_oxygen(analysis: dict[str, float], n_cations: float,
+                       exclude: tuple[str, ...], target_oxygens: float) -> Formula:
+    """The same estimate reached from the cation side: normalise cations, solve for the oxygen total.
+
+    This is the 13eCNK amphibole basis. Normalising to a fixed cation count and requiring the oxygen
+    total to come out right is a different constraint from requiring the cation total on a fixed
+    oxygen count, which is why the two bases disagree on the same analysis.
+    """
+    fe2 = analysis.get("FeO", 0.0) or 0.0
+    fe3 = analysis.get("Fe2O3", 0.0) or 0.0
+    if fe3 > 0:
+        return normalise_cations(analysis, n_cations, exclude=exclude)
+
+    n_fe = fe2 / OXIDE["FeO"][0]
+    if n_fe <= 0:
+        return normalise_cations(analysis, n_cations, exclude=exclude)
+
+    def oxy(x: float) -> tuple[float, Formula]:
+        f = normalise_cations(_cations_from(analysis, x, n_fe), n_cations, exclude=exclude)
+        return f.oxygens, f
+
+    lo, hi = 0.0, 1.0
+    best = oxy(0.0)[1]
+    for _ in range(80):
+        mid = (lo + hi) / 2.0
+        o, f = oxy(mid)
+        if abs(o - target_oxygens) < abs(best.oxygens - target_oxygens):
+            best = f
+        if o > target_oxygens:
+            lo = mid
+        else:
+            hi = mid
+    best.note = (f"ferric iron from the {n_cations:g}-cation normalisation, targeting "
+                 f"{target_oxygens:g} oxygens")
     return best

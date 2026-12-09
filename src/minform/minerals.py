@@ -9,7 +9,8 @@ processed without special-casing.
 """
 from __future__ import annotations
 
-from .core import Formula, normalise_cations, normalise_oxygens, split_iron, split_iron_cations
+from .core import (Formula, ferric_from_oxygen, normalise_cations, normalise_oxygens,
+                   split_iron)
 
 
 def feldspar(analysis: dict[str, float]) -> tuple[Formula, dict[str, float]]:
@@ -31,7 +32,7 @@ def pyroxene(analysis: dict[str, float]) -> tuple[Formula, dict[str, float]]:
     Wollastonite, enstatite and ferrosilite are reported from the M2-site cations, which is the
     convention for Ca-Mg-Fe pyroxenes. Manganese goes with iron, as is usual in this context.
     """
-    f = split_iron(analysis, 6.0)
+    f = split_iron(analysis, 6.0, ideal_cations=4.0)
     ca, mg, fe2 = f["Ca"], f["Mg"], f["Fe2"] + f["Mn"]
     total = ca + mg + fe2
     ends = {"Wo": 100 * ca / total, "En": 100 * mg / total, "Fs": 100 * fe2 / total} if total else {}
@@ -54,7 +55,7 @@ def garnet(analysis: dict[str, float]) -> tuple[Formula, dict[str, float]]:
     on the X site, andradite from ferric iron, grossular from the calcium that ferric iron does not
     consume, spessartine from manganese.
     """
-    f = split_iron(analysis, 12.0)
+    f = split_iron(analysis, 12.0, ideal_cations=8.0)
     fe2, mg, mn, ca, fe3 = f["Fe2"], f["Mg"], f["Mn"], f["Ca"], f["Fe3"]
     andr = fe3                      # andradite takes one Fe3 per formula unit of the 3-cation X site
     gross = max(ca - (3.0 - fe3) * 0 + 0, 0.0)
@@ -67,6 +68,22 @@ def garnet(analysis: dict[str, float]) -> tuple[Formula, dict[str, float]]:
         "Grs": 100 * gross / total, "And": 100 * andr / total,
     }
     return f, ends
+
+
+def _amphibole_anions(analysis: dict[str, float]) -> float:
+    """The anion total for an amphibole formula unit.
+
+    A complete amphibole runs A(0-1) B2 C5 T8 O22 (OH,F)2, which is 24 anions when the hydroxyl is
+    counted. Older analyses rarely report H2O, and the literature convention for those is 23 anions,
+    which assumes one hydroxyl group rather than two. Using 23 on an analysis that does report water
+    halved the hydroxyl and produced cation totals near 16 - a formula that is not an amphibole.
+
+    So the basis is chosen from the analysis rather than imposed on it, and the choice is recorded in
+    the returned Formula.
+    """
+    has_water = bool(analysis.get("H2O"))
+    has_halogen = bool(analysis.get("F") or analysis.get("Cl"))
+    return 24.0 if (has_water or has_halogen) else 23.0
 
 
 def amphibole(analysis: dict[str, float], basis: str = "13eCNK") -> tuple[Formula, dict[str, float]]:
@@ -82,20 +99,21 @@ def amphibole(analysis: dict[str, float], basis: str = "13eCNK") -> tuple[Formul
     Reported: Mg number, the tetrahedral aluminium, and the A-site occupancy, which together cover
     the ordinary hornblende-to-actinolite range.
     """
+    anions = _amphibole_anions(analysis)
     if basis == "13eCNK":
-        f = split_iron_cations(analysis, 13.0, exclude=("Ca", "Na", "K"))
-        f.basis = "13 cations excluding Ca, Na, K (Leake 1997)"
-    elif basis == "23O":
-        f = split_iron(analysis, 23.0)
-        f.basis = "23 oxygens"
+        f = ferric_from_oxygen(analysis, 13.0, exclude=("Ca", "Na", "K"), target_oxygens=anions)
+        f.basis = f"13 cations excluding Ca, Na, K (Leake 1997), {anions:g} (O,OH,F)"
+    elif basis in ("23O", "24O"):
+        f = split_iron(analysis, anions, ideal_cations=15.0)
+        f.basis = f"{anions:g} (O,OH,F)"
     else:
         raise ValueError(f"unknown amphibole basis: {basis}")
 
     si = f["Si"]
     al_total = f["Al"]
-    al_iv = max(0.0, 8.0 - si) if basis == "23O" else max(0.0, al_total - 2.0)
+    al_iv = max(0.0, 8.0 - si)          # the T site holds eight cations
     mg = f["Mg"]
     fe2 = f["Fe2"] + f["Mn"]
     mg_number = 100 * mg / (mg + fe2) if (mg + fe2) > 0 else float("nan")
-    a_site = f["Na"] + f["K"] - 2.0 if basis == "23O" else max(0.0, f["Na"] + f["K"] - 2.0)
+    a_site = max(0.0, f["Na"] + f["K"] - 2.0)   # the B site holds two, the rest goes to A
     return f, {"Mg#": mg_number, "Al_iv": al_iv, "A_site": a_site, "Fe3": f["Fe3"]}
