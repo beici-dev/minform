@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minform"
+version = "0.1.0"
+description = "Mineral formula recalculation from electron microprobe analyses"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["mineralogy", "electron-microprobe", "mineral-formula", "amphibole", "petrology"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+
+[project.urls]
+Homepage = "https://github.com/beici-dev/minform"
+Repository = "https://github.com/beici-dev/minform"
+
+[tool.setuptools]
+packages = ["minform"]
+package-dir = {"" = "src"}

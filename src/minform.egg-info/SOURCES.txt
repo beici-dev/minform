@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+src/minform/__init__.py
+src/minform/core.py
+src/minform/minerals.py
+src/minform.egg-info/PKG-INFO
+src/minform.egg-info/SOURCES.txt
+src/minform.egg-info/dependency_links.txt
+src/minform.egg-info/requires.txt
+src/minform.egg-info/top_level.txt
+tests/test_minform.py
