@@ -3,7 +3,7 @@
 Mineral formula recalculation from electron microprobe analyses.
 
 [![ci](https://github.com/beici-dev/minform/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/minform/actions/workflows/ci.yml)
-![licence](https://img.shields.io/badge/licence-MIT-blue)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25011912.svg)](https://doi.org/10.5281/zenodo.25011912)
 
 ## Why
 
@@ -71,6 +71,15 @@ pyrope      Prp 100.0
 That test is independent of any published table and catches every error in the normalisation
 arithmetic, which is where the errors actually are.
 
+## Cite it
+
+The concept DOI always resolves to the most recent version:
+
+    beici-dev (2026). minform: mineral formula recalculation with the basis made explicit.
+    Zenodo. https://doi.org/10.5281/zenodo.25011912
+
+This release specifically: https://doi.org/10.5281/zenodo.25011913
+
 ## What this does not do
 
 It does not identify minerals, it does not decide which sites a cation occupies when that is
@@ -86,6 +95,18 @@ than a function that pretends to solve it.
 
     pip install -e ".[test]"
     pytest tests -q
+
+## Related
+
+- [petrocalc](https://github.com/beici-dev/petrocalc) - whole-rock norms from oxides, where this
+  library does single minerals from the same kind of analysis
+- [sedchem](https://github.com/beici-dev/sedchem) - harmonised marine sediment geochemistry
+- [grainstat](https://github.com/beici-dev/grainstat) - grain size statistics
+- [bc-prospectivity](https://github.com/beici-dev/bc-prospectivity) - how spatial cross-validation
+  inflates reported skill
+
+All of them are by the same author and share one idea: a number is only worth reporting if someone
+can check it.
 
 ## References
 
