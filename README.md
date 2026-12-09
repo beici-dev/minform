@@ -2,6 +2,7 @@
 
 Mineral formula recalculation from electron microprobe analyses.
 
+[![site](https://img.shields.io/badge/all%20five%20tools-one%20page-0a6b7c)](https://beici-dev.github.io/beici-dev/)
 [![ci](https://github.com/beici-dev/minform/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/minform/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/beici-dev/minform/blob/main/mineral-formula-in-thirty-seconds.ipynb)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25011912.svg)](https://doi.org/10.5281/zenodo.25011912)

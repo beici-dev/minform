@@ -20,55 +20,88 @@ Requires-Dist: pytest>=7.4; extra == "test"
 Mineral formula recalculation from electron microprobe analyses.
 
 [![ci](https://github.com/beici-dev/minform/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/minform/actions/workflows/ci.yml)
-![licence](https://img.shields.io/badge/licence-MIT-blue)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/beici-dev/minform/blob/main/mineral-formula-in-thirty-seconds.ipynb)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25011912.svg)](https://doi.org/10.5281/zenodo.25011912)
 
 ## Why
 
 An electron microprobe returns oxide weight percentages, and every petrologist turns those into a
-mineral formula in a spreadsheet. The spreadsheets disagree with each other, because three decisions
-are buried inside the arithmetic and each one changes the answer:
+mineral formula in a spreadsheet. The spreadsheets disagree with each other, because decisions are
+buried inside the arithmetic and each one changes the answer:
 
-1. **The normalisation basis.** Per formula unit on a fixed number of oxygens, or on a fixed number
+1. **The normalisation basis.** Per formula unit on a fixed number of anions, or on a fixed number
    of cations. For amphiboles this is not cosmetic.
-2. **How ferric iron is estimated.** The probe measures total iron. Splitting it needs an
-   assumption, and many published tables do not state theirs.
-3. **Site assignment.** Which cation goes where, when the sites cannot be observed directly.
+2. **How ferric iron is estimated.** The probe measures total iron. Splitting it needs a
+   constraint, and many published tables do not say which one they used.
+3. **The anion total.** A complete amphibole has 24 anions when the hydroxyl is counted. Analyses
+   that do not report water are conventionally put on 23. Applying the wrong one to the other
+   produces a formula that is not an amphibole, and it does so quietly.
 
-This library makes all three explicit. Every result carries the basis it used and the electrostatic
-imbalance that tells you whether to believe it.
+This library makes all three explicit. Every result carries the basis it used and the residual
+electrostatic imbalance, which is the number that tells you whether to believe the formula.
+
+## The mistake this library exists because of
+
+The obvious way to estimate ferric iron is to adjust it until the formula balances in charge. That
+cannot work, and the reason is worth stating plainly:
+
+> On a fixed oxygen basis, rebuilding the oxides from a constant total iron gives a composition that
+> is charge neutral **for every ferric fraction**, because FeO and Fe2O3 are each internally
+> balanced. The charge is zero everywhere. The search has nothing to follow, so the answer is
+> decided by floating-point noise.
+
+This was the first implementation here. It gave a plausible-looking ferric estimate, and a test that
+compared two normalisation bases passed on Python 3.11 and failed on 3.12 — because the two answers
+were both being pulled from numerical dust.
+
+The fix is Droop's method (1987), which uses a constraint that is not degenerate. Ferrous iron
+supplies one cation per oxygen; ferric iron supplies two cations per three oxygens. So on a fixed
+anion basis the cation total falls monotonically as the ferric fraction rises, and setting it to the
+stoichiometric value gives a unique answer:
+
+    def test_stoichiometric_amphibole_needs_no_ferric_iron():
+        _, e23 = minform.amphibole(STOICH_AMPHIBOLE, basis="23O")
+        assert e23["Fe3"] == pytest.approx(0.0, abs=0.01)
 
 ## The point, in one example
 
-The same hornblende analysis, recalculated on the two bases that appear in the literature:
+A real analysis is never exactly ideal. On an imperfect hornblende the two conventions part company:
 
-| basis | ferric iron | Mg number | tetrahedral Al |
-| --- | ---: | ---: | ---: |
-| 23 oxygens | 1.509 | 91.9 | 1.37 |
-| 13 cations excluding Ca, Na, K | 1.639 | 94.9 | 0.00 |
+| basis | ferric iron | Mg number | tetrahedral Al | cations |
+| --- | ---: | ---: | ---: | ---: |
+| 24 anions, cation total 15 | 1.717 | 98.7 | 1.40 | 15.00 |
+| 13 cations excluding Ca, Na, K | 0.878 | 76.0 | 1.25 | 15.35 |
 
-Both are reported in published work. They are not the same number, and the second is what the
-International Mineralogical Association recommends, because it does not force ferric iron to absorb
-analytical error.
+Both appear in published work. They differ by almost a factor of two in ferric iron and by twenty
+points of magnesium number. The second is what the International Mineralogical Association
+recommends, because normalising to a cation count does not force ferric iron to absorb analytical
+error.
 
     >>> import minform
-    >>> h = {"SiO2": 45.0, "TiO2": 1.2, "Al2O3": 8.0, "FeO": 14.0, "MnO": 0.3,
-    ...      "MgO": 13.0, "CaO": 11.0, "Na2O": 1.6, "K2O": 0.6}
     >>> for basis in ("23O", "13eCNK"):
-    ...     formula, ends = minform.amphibole(h, basis=basis)
+    ...     formula, ends = minform.amphibole(hornblende, basis=basis)
     ...     print(basis, round(ends["Fe3"], 3), round(ends["Mg#"], 1))
+
+On a stoichiometric, all-ferrous amphibole both bases return zero ferric iron and 15 cations, which
+is the check that the arithmetic is right before the conventions start to matter.
+
+## Try it without installing anything
+
+Open the notebook in Colab, paste one microprobe row, and read the formula. It needs no
+installation beyond one pip cell.
 
 ## What it does
 
-- **Normalisation** on an oxygen basis or a cation basis, with fluorine and chlorine counted as
-  anions
-- **Ferric iron** by charge balance, on either basis, reporting the residual imbalance rather than
-  hiding it
+- **Normalisation** on an anion basis or a cation basis, with fluorine and chlorine counted as
+  anions and hydrogen excluded from the structural cation total
+- **Ferric iron** by Droop cation balance, with the residual imbalance reported rather than forced
+  to zero
 - **Feldspar** as Or / Ab / An on 8 oxygens
-- **Pyroxene** as Wo / En / Fs on 6 oxygens
+- **Pyroxene** as Wo / En / Fs on 6 oxygens, 4 cations
 - **Olivine** as Fo / Fa on 4 oxygens
-- **Garnet** as Alm / Prp / Sps / Grs / And on 12 oxygens
-- **Amphibole** on both the 23-oxygen and 13eCNK bases, with Mg number, tetrahedral aluminium and
-  A-site occupancy
+- **Garnet** as Alm / Prp / Sps / Grs / And on 12 oxygens, 8 cations
+- **Amphibole** on both conventions, choosing 23 or 24 anions from whether the analysis reports
+  water
 
 ## Validation
 
@@ -83,6 +116,7 @@ forsterite  Fo 100.0
 fayalite    Fa 100.0
 almandine   Alm 100.0
 pyrope      Prp 100.0
+amphibole   Fe3 0.000, 15.00 cations, 24.00 anions
 ```
 
 That test is independent of any published table and catches every error in the normalisation
@@ -90,7 +124,7 @@ arithmetic, which is where the errors actually are.
 
 ## What this does not do
 
-It does not identify minerals, it does not decide which sites a cation occupies when that is
+It does not identify minerals, it does not decide which site a cation occupies when that is
 genuinely ambiguous, and it does not implement the full IMA nomenclature schemes for amphibole or
 pyroxene species names. It gets you to a formula and a set of end members, and tells you how well
 the formula balances.
@@ -106,9 +140,21 @@ than a function that pretends to solve it.
 
 ## References
 
-- Leake et al. (1997). Nomenclature of amphiboles. Report of the Subcommittee on Amphiboles of the
-  International Mineralogical Association. American Mineralogist 82, 1019-1037.
-- Deer, Howie & Zussman. An Introduction to the Rock-Forming Minerals.
 - Droop (1987). A general equation for estimating Fe3+ concentrations in ferromagnesian silicates
   and oxides from microprobe analyses, using stoichiometric criteria. Mineralogical Magazine 51,
   431-435.
+- Leake et al. (1997). Nomenclature of amphiboles. Report of the Subcommittee on Amphiboles of the
+  International Mineralogical Association. American Mineralogist 82, 1019-1037.
+- Deer, Howie & Zussman. An Introduction to the Rock-Forming Minerals.
+
+## Related
+
+- [petrocalc](https://github.com/beici-dev/petrocalc) - whole-rock norms from oxides, where this
+  library does single minerals from the same kind of analysis
+- [sedchem](https://github.com/beici-dev/sedchem) - harmonised marine sediment geochemistry
+- [grainstat](https://github.com/beici-dev/grainstat) - grain size statistics
+- [bc-prospectivity](https://github.com/beici-dev/bc-prospectivity) - how spatial cross-validation
+  inflates reported skill
+
+All of them are by the same author and share one idea: a number is only worth reporting if someone
+can check it.
