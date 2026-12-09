@@ -36,3 +36,17 @@ jobs:
           assert abs(e23["Fe3"] - e13["Fe3"]) > 0.05, (e23["Fe3"], e13["Fe3"])
           print("23O Fe3", round(e23["Fe3"], 3), "13eCNK Fe3", round(e13["Fe3"], 3))
           PY
+
+      - name: The notebook still runs
+        run: |
+          pip install nbclient nbformat ipykernel
+          python - <<'PY'
+          import nbformat
+          from nbclient import NotebookClient
+          nb = nbformat.read("mineral-formula-in-thirty-seconds.ipynb", as_version=4)
+          for cell in nb.cells:
+              if cell.cell_type == "code" and "pip install" in cell.source:
+                  cell.source = "# installed for this run\n"
+          NotebookClient(nb, timeout=900, kernel_name="python3").execute()
+          print("notebook executed clean")
+          PY
