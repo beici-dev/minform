@@ -69,7 +69,25 @@ error.
 On a stoichiometric, all-ferrous amphibole both bases return zero ferric iron and 15 cations, which
 is the check that the arithmetic is right before the conventions start to matter.
 
-## Try it without installing anything
+## Three ways to use it
+
+| | what you need | what you get |
+| --- | --- | --- |
+| **Read it here on GitHub** | nothing | the code and the outputs it produced |
+| **Run it on Colab** | a Google account | an editable copy that runs in the browser |
+| **Run it locally** | Python 3.10 or later | the same, on your own machine |
+
+The notebook committed here has its outputs saved, so the GitHub view shows what the code produces
+without running anything. The Colab link is a convenience rather than an archive: it depends on an
+undocumented Google URL scheme and now asks for a sign-in. The durable copies are this repository and
+the DOI-archived release, both of which will outlast any of the three routes above.
+
+To run it locally:
+
+    pip install -e ".[test]"
+    jupyter lab mineral-formula-in-thirty-seconds.ipynb
+
+### Try it without installing anything
 
 Open the notebook in Colab, paste one microprobe row, and read the formula. It needs no
 installation beyond one pip cell.
