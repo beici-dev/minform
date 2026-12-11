@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 beici-dev
 """Validation by round trip.
 
 The strongest test available for a recalculation routine is to start from an ideal mineral, convert

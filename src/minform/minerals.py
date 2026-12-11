@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 beici-dev
 """Mineral-specific normalisation and end-member calculation.
 
 Each mineral is a set of stoichiometric constraints. Choosing the wrong constraints produces a

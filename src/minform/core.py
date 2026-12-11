@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 beici-dev
 """Mineral formula recalculation from electron microprobe analyses.
 
 An electron microprobe returns oxide weight percentages. Turning those into a mineral formula
