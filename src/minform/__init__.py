@@ -21,7 +21,7 @@ from .core import (
 )
 from .minerals import amphibole, feldspar, garnet, olivine, pyroxene
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = [
     "Formula", "cations", "cation_charge", "charge", "normalise_cations", "normalise_oxygens",
     "oxygen_count", "split_iron", "feldspar", "pyroxene", "olivine", "garnet", "amphibole",
