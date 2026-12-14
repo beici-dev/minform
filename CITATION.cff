@@ -3,12 +3,12 @@ message: "If you use this work, please cite the archived release."
 title: "minform: mineral formula recalculation with the basis made explicit"
 authors:
   - name: "beici-dev"
-version: "0.1.0"
-date-released: "2026-12-09"
-doi: "10.5281/zenodo.25011913"
+version: "0.1.1"
+date-released: "2026-12-15"
+doi: "10.5281/zenodo.25207303"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.25011913"
+    value: "10.5281/zenodo.25207303"
     description: "This release"
   - type: doi
     value: "10.5281/zenodo.25011912"
