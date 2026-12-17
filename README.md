@@ -7,6 +7,10 @@ Mineral formula recalculation from electron microprobe analyses.
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/beici-dev/minform/blob/main/mineral-formula-in-thirty-seconds.ipynb)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25011912.svg)](https://doi.org/10.5281/zenodo.25011912)
 
+![Figure 1. Same hornblende analysis on two normalisation bases.](docs/overview.png)
+
+*Figure 1. The same imperfect hornblende analysis recalculated on the 23O and 13eCNK bases. Fe³⁺, Mg# and tetrahedral Al change substantially; the basis, residual charge and formula travel together in the result.*
+
 ## Why
 
 An electron microprobe returns oxide weight percentages, and every petrologist turns those into a
