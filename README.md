@@ -58,12 +58,18 @@ A real analysis is never exactly ideal. On an imperfect hornblende the two conve
 | basis | ferric iron | Mg number | tetrahedral Al | cations |
 | --- | ---: | ---: | ---: | ---: |
 | 24 anions, cation total 15 | 1.717 | 98.7 | 1.40 | 15.00 |
-| 13 cations excluding Ca, Na, K | 0.878 | 76.0 | 1.25 | 15.35 |
+| 13 cations excluding Ca, Na, K | 0.701 | 72.7 | 1.25 | 15.35 |
 
-Both appear in published work. They differ by almost a factor of two in ferric iron and by twenty
+Both appear in published work. They differ by a factor of about 2.5 in ferric iron and by 26
 points of magnesium number. The second is what the International Mineralogical Association
 recommends, because normalising to a cation count does not force ferric iron to absorb analytical
 error.
+
+> **Correction note:** an earlier release returned 0.878 / 76.0 on the 13eCNK row because the
+> oxygen-balance bisection in `ferric_from_oxygen()` searched in the wrong direction and stopped at
+> x = 0.5. The fixed routine hits the true root (x = 0.398912, 23.000 oxygens, Fe3 = 0.700533,
+> Mg# = 72.6609); the 23O row is unchanged. Regression test:
+> `test_13ecnk_ferric_iron_satisfies_oxygen_balance`.
 
     >>> import minform
     >>> for basis in ("23O", "13eCNK"):

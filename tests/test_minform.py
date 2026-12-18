@@ -125,6 +125,28 @@ def test_the_two_amphibole_bases_diverge_on_an_imperfect_analysis():
     assert "23" in f23.basis
 
 
+def test_13ecnk_ferric_iron_satisfies_oxygen_balance():
+    """Regression for the inverted-bisection bug: the 13eCNK root must hit 23 oxygens.
+
+    Before the fix, ferric_from_oxygen kept the high-oxygen half when O(x) exceeded the target and
+    stopped at x=0.5 (Fe3 0.878055, Mg# 76.0349). The true oxygen-balance root is x=0.398912.
+    """
+    imperfect = {"SiO2": 45.0, "TiO2": 1.2, "Al2O3": 8.0, "FeO": 14.0, "MnO": 0.3,
+                 "MgO": 13.0, "CaO": 11.0, "Na2O": 1.6, "K2O": 0.6}
+    f13, e13 = minform.amphibole(imperfect, basis="13eCNK")
+    f23, e23 = minform.amphibole(imperfect, basis="23O")
+    assert f13.oxygens == pytest.approx(23.0, abs=1e-6)
+    assert f23.oxygens == pytest.approx(23.0, abs=1e-6)
+    assert e13["Fe3"] == pytest.approx(0.700533, abs=0.002)
+    assert e13["Mg#"] == pytest.approx(72.661, abs=0.05)
+    assert f13["Fe2"] == pytest.approx(1.055577, abs=0.005)
+    assert f13["Fe3"] == pytest.approx(0.700533, abs=0.002)
+    assert f13["Fe2"] + f13["Fe3"] == pytest.approx(1.756111, abs=0.005)
+    # The 23O basis (Droop cation balance) was not affected by the bisection direction.
+    assert e23["Fe3"] == pytest.approx(1.716717, abs=0.002)
+    assert e23["Mg#"] == pytest.approx(98.706, abs=0.05)
+
+
 def test_a_water_bearing_analysis_uses_the_24_anion_basis():
     """Older analyses omit H2O and use 23 anions; one that reports water must use 24."""
     dry = {k: v for k, v in STOICH_AMPHIBOLE.items() if k != "H2O"}
