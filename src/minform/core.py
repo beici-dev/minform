@@ -326,10 +326,12 @@ def ferric_from_oxygen(analysis: dict[str, float], n_cations: float,
         o, f = oxy(mid)
         if abs(o - target_oxygens) < abs(best.oxygens - target_oxygens):
             best = f
+        # Oxygen per total Fe increases with the ferric fraction x. If the trial oxygen total is
+        # above the target, the root is at a lower x, so keep the lower half [lo, mid].
         if o > target_oxygens:
-            lo = mid
-        else:
             hi = mid
+        else:
+            lo = mid
     best.note = (f"ferric iron from the {n_cations:g}-cation normalisation, targeting "
                  f"{target_oxygens:g} oxygens")
     return best
