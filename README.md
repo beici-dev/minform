@@ -69,7 +69,9 @@ error.
 > oxygen-balance bisection in `ferric_from_oxygen()` searched in the wrong direction and stopped at
 > x = 0.5. The fixed routine hits the true root (x = 0.398912, 23.000 oxygens, Fe3 = 0.700533,
 > Mg# = 72.6609); the 23O row is unchanged. Regression test:
-> `test_13ecnk_ferric_iron_satisfies_oxygen_balance`.
+> `test_13ecnk_ferric_iron_satisfies_oxygen_balance`. See
+> [issue #1](https://github.com/beici-dev/minform/issues/1) and
+> [PR #2](https://github.com/beici-dev/minform/pull/2).
 
     >>> import minform
     >>> for basis in ("23O", "13eCNK"):
