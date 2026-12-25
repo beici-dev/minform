@@ -5,8 +5,7 @@
     python src/98_zenodo_newversion.py publish
 
 The token is read from ZENODO_TOKEN and is passed to curl through stdin config, never printed
-and never in argv. HTTP goes through curl.exe because Python's OpenSSL stack is reset by the local
-proxy while curl's schannel stack works.
+and never in argv. HTTP goes through curl (CURL env var or PATH).
 """
 from __future__ import annotations
 
@@ -14,6 +13,7 @@ import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,14 +41,15 @@ DESCRIPTION = (
     "current repository state."
 )
 ZIP_NAME = "minform.zip"
-ZIP_PATH = pathlib.Path(r"<local-path>")
+ZIP_PATH = pathlib.Path(os.environ.get("OP1_ZIP_PATH", ROOT / "dist" / "minform-0.1.1.zip"))
 EXTRA_FILES = []
-STATE = pathlib.Path(r"<local-path>")
+STATE = pathlib.Path(os.environ.get("OP1_ZENODO_STATE",
+    pathlib.Path(tempfile.gettempdir()) / "zenodo_state_minform_011.json"))
 API = "https://zenodo.org/api"
 TODAY = "2026-12-15"
 LICENSE_ID = "mit-license"
-CURL = r"curl"
-PROXY = "http://127.0.0.1:8080"
+CURL = os.environ.get("CURL") or shutil.which("curl") or "curl"
+PROXY = os.environ.get("ZENODO_PROXY", "")
 
 
 class Resp:
@@ -71,7 +72,7 @@ def _once(method: str, url: str, timeout: int, *, body=None, upload=None, proxy:
     cfg = f'header = "Authorization: Bearer {token()}"\n'
     args = [CURL, "-sS", "--max-time", str(timeout), "-K", "-", "-w", "\n%{http_code}",
             "-X", method, url]
-    if proxy:
+    if proxy and PROXY:
         args[1:1] = ["--proxy", PROXY]
     tmp = None
     try:
@@ -107,7 +108,7 @@ def req(method: str, url: str, timeout: int = 60, **kw) -> Resp:
     last = Resp(0, "no attempt")
     for attempt in range(8):
         try:
-            r = _once(method, url, timeout, proxy=(attempt % 2 == 0), **kw)
+            r = _once(method, url, timeout, proxy=bool(PROXY) and attempt % 2 == 0, **kw)
         except subprocess.TimeoutExpired as exc:
             r = Resp(0, f"timeout {exc}")
         except Exception as exc:  # noqa: BLE001
